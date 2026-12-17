@@ -188,7 +188,7 @@ async function searchNearbyFood() {
     card.className = "card";
 
     card.innerHTML = `
-      <h3>${food.food_name}</h3>
+      <h3>${String(food.food_name).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')}</h3>
       <p class="small">Quantity: ${food.quantity_kg} kg</p>
       <p class="small">Status: ${food.status}</p>
       <button class="btn-outline" onclick="claimFood('${food._id}')">Claim</button>
@@ -203,7 +203,7 @@ async function searchNearbyFood() {
     const marker = L.marker([foodLat, foodLon])
       .addTo(map)
       .bindPopup(`
-        <b>${food.food_name}</b><br>
+        <b>${String(food.food_name).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')}</b><br>
         Quantity: ${food.quantity_kg} kg<br>
         Status: ${food.status}<br><br>
         <button onclick="claimFood('${food._id}')">Claim</button>

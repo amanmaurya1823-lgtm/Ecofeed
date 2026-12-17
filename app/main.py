@@ -21,3 +21,12 @@ app.include_router(impact_routes.router)
 
 
 
+
+from fastapi.staticfiles import StaticFiles
+from app.database import food_collection
+
+@app.on_event("startup")
+def prepare_map():
+    food_collection.create_index([("pickup_location", "2dsphere")])
+
+app.mount("/", StaticFiles(directory="app/web", html=True), name="web")
