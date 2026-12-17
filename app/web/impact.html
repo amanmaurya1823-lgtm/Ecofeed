@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Eco Feed | Impact</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:,">
+</head>
+<body onload="requireLogin(); loadImpact();">
+
+<header>
+  <div class="logo">🌱 Eco Feed</div>
+  <nav>
+    <a href="dashboard.html">Dashboard</a>
+    <a href="donate.html">Donate</a>
+    <a href="nearby_map.html">Nearby Food</a>
+    <a href="#" onclick="logout()">Logout</a>
+  </nav>
+</header>
+
+<div class="container">
+  <h2>Impact Summary</h2>
+  <div id="impactBox" class="card">Loading...</div>
+</div>
+
+<script src="app.js"></script>
+<script>
+async function loadImpact() {
+  const res = await apiGet("/impact/summary", false);
+
+  const box = document.getElementById("impactBox");
+
+  if (!res.ok) {
+    const err = await res.text();
+    box.innerHTML = "Failed to load impact data: " + err;
+    return;
+  }
+
+  const data = await res.json();
+
+  box.innerHTML = `
+    <h3>Total Food Saved: ${data.total_food_saved_kg} kg</h3>
+    <p class="small">Meals Served (estimated): ${data.meals_served}</p>
+    <p class="small">Successful Donations: ${data.successful_donations}</p>
+  `;
+}
+</script>
+
+</body>
+</html>

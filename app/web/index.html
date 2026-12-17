@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Eco Feed | Register</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:,">
+
+  <!-- Leaflet -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+
+  <style>
+    #map {
+      height: 300px;
+      width: 100%;
+      border-radius: 12px;
+      margin-top: 15px;
+      overflow: hidden;
+    }
+    .row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .row button {
+      flex: 1;
+      min-width: 180px;
+    }
+  </style>
+</head>
+
+<body>
+
+<header>
+  <div class="logo">🌱 Eco Feed</div>
+  <nav>
+    <a href="index.html">Home</a>
+    <a href="login.html">Login</a>
+  </nav>
+</header>
+
+<div class="container">
+  <h2>Register</h2>
+  <p class="small">
+    Location is optional. You can skip it and still register.
+  </p>
+
+  <form id="registerForm">
+    <input type="text" id="name" placeholder="Full Name" required>
+    <input type="email" id="email" placeholder="Email" required>
+    <input type="password" id="password" placeholder="Password" required>
+
+    <select id="role" required>
+      <option value="">Select Role</option>
+      <option value="donor">Donor (Restaurant)</option>
+      <option value="volunteer">Volunteer</option>
+    </select>
+
+    <div class="row">
+      <button type="button" class="btn-white" onclick="useMyLocation()">📍 Use My Location</button>
+      <button type="button" class="btn-outline" onclick="enablePickMode()">🗺️ Pick Location on Map</button>
+    </div>
+
+    <div class="card" id="selectedBox">
+      <b>Selected Location:</b>
+      <div class="small" id="selectedText">Not selected</div>
+    </div>
+
+    <div id="map"></div>
+
+    <button class="btn-white" type="submit">Register</button>
+  </form>
+</div>
+
+<script src="app.js"></script>
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+<script>
+let map;
+let marker = null;
+let selectedLat = null;
+let selectedLon = null;
+let pickMode = false;
+
+function initMap() {
+  map = L.map("map").setView([19.07, 72.87], 13);
+
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    attribution: "&copy; OpenStreetMap contributors"
+  }).addTo(map);
+
+  map.on("click", function(e) {
+    if (!pickMode) return;
+
+    setSelectedLocation(e.latlng.lat, e.latlng.lng);
+    pickMode = false;
+    alert("Location selected!");
+  });
+}
+
+function enablePickMode() {
+  pickMode = true;
+  alert("Now click on the map to select your location.");
+}
+
+function setSelectedLocation(lat, lon) {
+  selectedLat = lat;
+  selectedLon = lon;
+
+  document.getElementById("selectedText").innerText =
+    `Lat: ${lat.toFixed(6)}, Lon: ${lon.toFixed(6)}`;
+
+  if (marker) map.removeLayer(marker);
+
+  marker = L.marker([lat, lon]).addTo(map).bindPopup("Selected Location").openPopup();
+  map.setView([lat, lon], 14);
+}
+
+function useMyLocation() {
+  if (!navigator.geolocation) {
+    alert("Geolocation not supported");
+    return;
+  }
+
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      setSelectedLocation(pos.coords.latitude, pos.coords.longitude);
+    },
+    () => alert("Location permission denied!")
+  );
+}
+
+document.getElementById("registerForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+
+  const userData = {
+    name: document.getElementById("name").value,
+    email: document.getElementById("email").value,
+    password: document.getElementById("password").value,
+    role: document.getElementById("role").value
+  };
+
+  // Location OPTIONAL (add only if selected)
+  if (selectedLat !== null && selectedLon !== null) {
+    userData.location = {
+      type: "Point",
+      coordinates: [selectedLon, selectedLat] // [lon, lat]
+    };
+  }
+
+  const res = await apiPost("/users/register", userData, false);
+
+  if (res.ok) {
+    alert("Registered successfully! Now login.");
+    window.location.href = "login.html";
+  } else {
+    const err = await res.text();
+    alert("Register failed: " + err);
+  }
+});
+
+// Start map after page load
+window.onload = initMap;
+</script>
+
+</body>
+</html>

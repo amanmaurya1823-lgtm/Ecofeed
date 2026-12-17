@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Eco Feed | Donate</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:,">
+
+  <!-- Leaflet -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+
+  <style>
+    #map {
+      height: 350px;
+      width: 100%;
+      border-radius: 12px;
+      margin-top: 15px;
+      overflow: hidden;
+    }
+    .row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .row button {
+      flex: 1;
+      min-width: 180px;
+    }
+  </style>
+</head>
+
+<body onload="requireLogin(); initMap();">
+
+<header>
+  <div class="logo">🌱 Eco Feed</div>
+  <nav>
+    <a href="dashboard.html">Dashboard</a>
+    <a href="nearby_map.html">Nearby Food</a>
+    <a href="impact.html">Impact</a>
+    <a href="#" onclick="logout()">Logout</a>
+  </nav>
+</header>
+
+<div class="container">
+  <h2>Donate Food</h2>
+
+  <form id="donateForm">
+    <input type="text" id="food_name" placeholder="Food Name" required>
+    <input type="number" id="quantity_kg" placeholder="Quantity (kg)" step="any" required>
+    <input type="datetime-local" id="expiry_time" required>
+
+    <div class="row">
+      <button type="button" class="btn-white" onclick="useMyLocation()">📍 Use My Location</button>
+      <button type="button" class="btn-outline" onclick="enablePickMode()">🗺️ Pick on Map</button>
+    </div>
+
+    <div class="card" id="selectedBox">
+      <b>Selected Pickup Location:</b>
+      <div class="small" id="selectedText">Not selected</div>
+    </div>
+
+    <div id="map"></div>
+
+    <button class="btn-white" type="submit">Post Donation</button>
+  </form>
+</div>
+
+<script src="app.js"></script>
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+<script>
+let map;
+let marker = null;
+let selectedLat = null;
+let selectedLon = null;
+let pickMode = false;
+
+function initMap() {
+  map = L.map("map").setView([19.07, 72.87], 13);
+
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    attribution: "&copy; OpenStreetMap contributors"
+  }).addTo(map);
+
+  map.on("click", function(e) {
+    if (!pickMode) return;
+
+    setSelectedLocation(e.latlng.lat, e.latlng.lng);
+    pickMode = false;
+    alert("Location selected!");
+  });
+}
+
+function enablePickMode() {
+  pickMode = true;
+  alert("Now click on the map to select pickup location.");
+}
+
+function setSelectedLocation(lat, lon) {
+  selectedLat = lat;
+  selectedLon = lon;
+
+  document.getElementById("selectedText").innerText =
+    `Lat: ${lat.toFixed(6)}, Lon: ${lon.toFixed(6)}`;
+
+  if (marker) map.removeLayer(marker);
+
+  marker = L.marker([lat, lon]).addTo(map).bindPopup("Pickup Location").openPopup();
+  map.setView([lat, lon], 14);
+}
+
+function useMyLocation() {
+  if (!navigator.geolocation) {
+    alert("Geolocation not supported");
+    return;
+  }
+
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      setSelectedLocation(pos.coords.latitude, pos.coords.longitude);
+    },
+    () => alert("Location permission denied!")
+  );
+}
+
+document.getElementById("donateForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+
+  if (selectedLat === null || selectedLon === null) {
+    alert("Please select pickup location using map or GPS!");
+    return;
+  }
+
+  const expiryInput = document.getElementById("expiry_time").value;
+
+  const foodData = {
+    food_name: document.getElementById("food_name").value,
+    quantity_kg: parseFloat(document.getElementById("quantity_kg").value),
+    expiry_time: expiryInput + ":00",
+    pickup_location: {
+      type: "Point",
+      coordinates: [selectedLon, selectedLat] // IMPORTANT: [lon, lat]
+    }
+  };
+
+  const res = await apiPost("/food/donate", foodData, true);
+
+  if (res.ok) {
+    alert("Food posted successfully!");
+    document.getElementById("donateForm").reset();
+    document.getElementById("selectedText").innerText = "Not selected";
+    selectedLat = null;
+    selectedLon = null;
+    if (marker) map.removeLayer(marker);
+  } else {
+    const err = await res.text();
+    alert("Donate failed: " + err);
+  }
+});
+</script>
+
+</body>
+</html>

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Eco Feed | Register</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:,">
+</head>
+<body>
+
+<header>
+  <div class="logo">🌱 Eco Feed</div>
+  <nav>
+    <a href="index.html">Home</a>
+    <a href="login.html">Login</a>
+  </nav>
+</header>
+
+<div class="container">
+  <h2>Register</h2>
+  <p class="small">Location is optional here. You can add it later.</p>
+
+  <form id="registerForm">
+    <input type="text" id="name" placeholder="Full Name" required>
+    <input type="email" id="email" placeholder="Email" required>
+    <input type="password" id="password" placeholder="Password" required>
+
+    <select id="role" required>
+      <option value="">Select Role</option>
+      <option value="donor">Donor (Restaurant)</option>
+      <option value="volunteer">Volunteer</option>
+    </select>
+
+    <!-- OPTIONAL location -->
+    <input type="number" id="lon" placeholder="Longitude (optional)" step="any">
+    <input type="number" id="lat" placeholder="Latitude (optional)" step="any">
+
+    <button class="btn-white" type="submit">Register</button>
+  </form>
+</div>
+
+<script src="app.js"></script>
+<script>
+document.getElementById("registerForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+
+  const lon = document.getElementById("lon").value;
+  const lat = document.getElementById("lat").value;
+
+  const userData = {
+    name: document.getElementById("name").value,
+    email: document.getElementById("email").value,
+    password: document.getElementById("password").value,
+    role: document.getElementById("role").value
+  };
+
+  // Add location only if both are provided
+  if (lon && lat) {
+    userData.location = {
+      type: "Point",
+      coordinates: [parseFloat(lon), parseFloat(lat)]
+    };
+  }
+
+  const res = await apiPost("/users/register", userData, false);
+
+  if (res.ok) {
+    alert("Registered successfully! Now login.");
+    window.location.href = "login.html";
+  } else {
+    const err = await res.text();
+    alert("Register failed: " + err);
+  }
+});
+</script>
+
+</body>
+</html>

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Eco Feed | Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:,">
+</head>
+<body onload="requireLogin()">
+
+<header>
+  <div class="logo">🌱 Eco Feed</div>
+  <nav>
+    <a href="donate.html">Donate</a>
+    <a href="nearby_map.html">Nearby Food</a>
+    <a href="impact.html">Impact</a>
+    <a href="#" onclick="logout()">Logout</a>
+  </nav>
+</header>
+
+<div class="container">
+  <h2>Dashboard</h2>
+  <p>Select an action:</p>
+
+  <a href="donate.html"><button class="btn-white">Donate Food</button></a>
+  <a href="nearby_map.html"><button class="btn-outline">Find Nearby Food</button></a>
+  <a href="impact.html"><button class="btn-white">View Impact</button></a>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

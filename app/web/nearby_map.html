@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Eco Feed | Nearby Food</title>
+
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:,">
+
+  <!-- Leaflet -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+
+  <style>
+    #map {
+      height: 450px;
+      width: 100%;
+      border-radius: 12px;
+      margin-top: 15px;
+      overflow: hidden;
+    }
+    .row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .row button {
+      flex: 1;
+      min-width: 180px;
+    }
+  </style>
+</head>
+
+<body onload="requireLogin(); initMap();">
+
+<header>
+  <div class="logo">🌱 Eco Feed</div>
+  <nav>
+    <a href="dashboard.html">Dashboard</a>
+    <a href="donate.html">Donate</a>
+    <a href="impact.html">Impact</a>
+    <a href="#" onclick="logout()">Logout</a>
+  </nav>
+</header>
+
+<div class="container">
+  <h2>Nearby Food (Map)</h2>
+
+  <div class="row">
+    <button class="btn-white" onclick="useMyLocation()">📍 Use My Location</button>
+    <button class="btn-outline" onclick="enablePickMode()">🗺️ Pick Location on Map</button>
+  </div>
+
+  <div class="card">
+    <b>Selected Location:</b>
+    <div class="small" id="selectedText">Not selected</div>
+  </div>
+
+  <input type="number" id="radius" placeholder="Radius (km)" value="5" step="any">
+
+  <button class="btn-white" onclick="searchNearbyFood()">🔍 Search Nearby Food</button>
+
+  <div id="map"></div>
+
+  <h3 style="margin-top:20px;">Food List</h3>
+  <div id="results"></div>
+</div>
+
+<script src="app.js"></script>
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+<script>
+let map;
+let userMarker = null;
+let selectedLat = null;
+let selectedLon = null;
+let pickMode = false;
+
+let foodMarkers = [];
+let claimedMarker = null;
+
+// store last fetched foods globally
+window.lastFoods = [];
+
+
+function initMap() {
+  map = L.map("map").setView([19.07, 72.87], 13);
+
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    attribution: "&copy; OpenStreetMap contributors"
+  }).addTo(map);
+
+  // click on map to select location (only when pickMode is ON)
+  map.on("click", function (e) {
+    if (!pickMode) return;
+
+    setSelectedLocation(e.latlng.lat, e.latlng.lng);
+    pickMode = false;
+    alert("Location selected!");
+  });
+}
+
+
+function enablePickMode() {
+  pickMode = true;
+  alert("Now click on the map to select your location.");
+}
+
+
+function setSelectedLocation(lat, lon) {
+  selectedLat = lat;
+  selectedLon = lon;
+
+  document.getElementById("selectedText").innerText =
+    `Lat: ${lat.toFixed(6)}, Lon: ${lon.toFixed(6)}`;
+
+  // remove old user marker
+  if (userMarker) map.removeLayer(userMarker);
+
+  // add new user marker
+  userMarker = L.marker([lat, lon])
+    .addTo(map)
+    .bindPopup("📍 Your Location")
+    .openPopup();
+
+  // zoom to user
+  map.setView([lat, lon], 14);
+}
+
+
+function useMyLocation() {
+  if (!navigator.geolocation) {
+    alert("Geolocation not supported");
+    return;
+  }
+
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      setSelectedLocation(pos.coords.latitude, pos.coords.longitude);
+    },
+    () => alert("Location permission denied!")
+  );
+}
+
+
+function clearFoodMarkers() {
+  foodMarkers.forEach((m) => map.removeLayer(m));
+  foodMarkers = [];
+}
+
+
+async function searchNearbyFood() {
+  if (selectedLat === null || selectedLon === null) {
+    alert("Please select your location first!");
+    return;
+  }
+
+  const radius = document.getElementById("radius").value || 5;
+
+  // Call backend nearby endpoint
+  const res = await apiGet(
+    `/food/nearby?lat=${selectedLat}&lon=${selectedLon}&radius_km=${radius}`,
+    false
+  );
+
+  const resultsDiv = document.getElementById("results");
+  resultsDiv.innerHTML = "";
+  clearFoodMarkers();
+
+  if (!res.ok) {
+    const err = await res.text();
+    alert("Failed to fetch nearby food: " + err);
+    return;
+  }
+
+  const foods = await res.json();
+
+  // Save foods list globally so claimFood() can find food details
+  window.lastFoods = foods;
+
+  if (foods.length === 0) {
+    resultsDiv.innerHTML = "<p>No food found nearby.</p>";
+    return;
+  }
+
+  foods.forEach((food) => {
+    // ---------- List Card ----------
+    const card = document.createElement("div");
+    card.className = "card";
+
+    card.innerHTML = `
+      <h3>${food.food_name}</h3>
+      <p class="small">Quantity: ${food.quantity_kg} kg</p>
+      <p class="small">Status: ${food.status}</p>
+      <button class="btn-outline" onclick="claimFood('${food._id}')">Claim</button>
+    `;
+    resultsDiv.appendChild(card);
+
+    // ---------- Marker ----------
+    const coords = food.pickup_location.coordinates; // [lon, lat]
+    const foodLat = coords[1];
+    const foodLon = coords[0];
+
+    const marker = L.marker([foodLat, foodLon])
+      .addTo(map)
+      .bindPopup(`
+        <b>${food.food_name}</b><br>
+        Quantity: ${food.quantity_kg} kg<br>
+        Status: ${food.status}<br><br>
+        <button onclick="claimFood('${food._id}')">Claim</button>
+      `);
+
+    foodMarkers.push(marker);
+  });
+}
+
+
+async function claimFood(foodId) {
+  // Find food object from lastFoods
+  const food = window.lastFoods.find((f) => f._id === foodId);
+
+  // Call claim API (requires token)
+  const res = await apiPost(`/claim/${foodId}`, {}, true);
+
+  if (res.ok) {
+    alert("Food claimed successfully!");
+
+    // If we found the food, focus map on it
+    if (food) {
+      const coords = food.pickup_location.coordinates; // [lon, lat]
+      const foodLat = coords[1];
+      const foodLon = coords[0];
+
+      // remove old claimed marker
+      if (claimedMarker) {
+        map.removeLayer(claimedMarker);
+      }
+
+      // add new claimed marker
+      claimedMarker = L.marker([foodLat, foodLon])
+        .addTo(map)
+        .bindPopup("✅ Claimed Food Location")
+        .openPopup();
+
+      // zoom to claimed location
+      map.setView([foodLat, foodLon], 16);
+    }
+
+    // refresh nearby food list
+    searchNearbyFood();
+
+  } else {
+    const err = await res.text();
+    alert("Claim failed: " + err);
+  }
+}
+</script>
+
+
+</body>
+</html>
